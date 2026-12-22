@@ -19,15 +19,25 @@ export function convert(sheets){
    const teacher=get('上课老师'),english=teacher.match(/[A-Za-z]+(?:[ .'-][A-Za-z]+)*$/);
    const date=`${y}-${mo.padStart(2,'0')}-${d.padStart(2,'0')}`;
    const row=[student,english?english[0].trim():teacher,date,'週'+'日一二三四五六'[dt.getUTCDay()],`${sh.padStart(2,'0')}:${sm}`,`${eh.padStart(2,'0')}:${em}`,`${Math.floor(mins/60)}:${String(mins%60).padStart(2,'0')}`,get('课表备注')];
-   if(!groups.has(course))groups.set(course,[]);groups.get(course).push({row,mins});count++;
+   if(!groups.has(course))groups.set(course,[]);groups.get(course).push({row,mins,teacher});count++;
   });
  }
  for(const records of groups.values())records.sort((a,b)=>(a.row[2]+a.row[4]).localeCompare(b.row[2]+b.row[4]));
  const seen=new Set();for(const records of groups.values())for(const {row} of records){const key=JSON.stringify(row);if(seen.has(key))warnings.push('有相同紀錄，已保留，請確認是否重複匯入。');seen.add(key);}
  return {groups,count,warnings:[...new Set(warnings)]};
 }
-export function matrix(result,{includeHeaders=true,includeTotals=false}={}){
- const blocks=[...result.groups.values()].map(records=>{const block=records.map(({row},i)=>row.map((v,j)=>j===0&&i>0?'':v));if(includeHeaders)block.unshift([...headers]);if(includeTotals){const total=records.reduce((n,r)=>n+r.mins,0);block.push(['','','','','','合計',(total/60).toFixed(2),'']);}return block;});
+export function groupedRecords(result,splitTeachers=false){
+ const groups=[];
+ for(const records of result.groups.values()){
+  if(!splitTeachers){groups.push(records);continue;}
+  const teachers=new Map();
+  for(const record of records){const key=record.teacher??record.row[1];if(!teachers.has(key))teachers.set(key,[]);teachers.get(key).push(record);}
+  groups.push(...teachers.values());
+ }
+ return groups;
+}
+export function matrix(result,{includeHeaders=true,includeTotals=false,splitTeachers=false}={}){
+ const blocks=groupedRecords(result,splitTeachers).map(records=>{const block=records.map(({row},i)=>row.map((v,j)=>j===0&&i>0?'':v));if(includeHeaders)block.unshift([...headers]);if(includeTotals){const total=records.reduce((n,r)=>n+r.mins,0);block.push(['','','','','','合計',(total/60).toFixed(2),'']);}return block;});
  return Array.from({length:Math.max(0,...blocks.map(b=>b.length))},(_,i)=>blocks.flatMap((b,j)=>[...(j?['']:[]),...(b[i]||Array(8).fill(''))]));
 }
 export function tsv(rows){return rows.map(r=>r.map(v=>{const s=String(v??'');return /[\t\n\r"]/.test(s)?'"'+s.replaceAll('"','""')+'"':s;}).join('\t')).join('\n');}
