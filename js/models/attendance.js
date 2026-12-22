@@ -26,18 +26,24 @@ export function convert(sheets){
  const seen=new Set();for(const records of groups.values())for(const {row} of records){const key=JSON.stringify(row);if(seen.has(key))warnings.push('有相同紀錄，已保留，請確認是否重複匯入。');seen.add(key);}
  return {groups,count,warnings:[...new Set(warnings)]};
 }
-export function groupedRecords(result,splitTeachers=false){
+export function teacherList(result){
+ const names=new Map();
+ for(const records of result.groups.values())for(const record of records){const key=record.teacher??record.row[1];if(!names.has(key))names.set(key,{key,label:key||'未填老師'});}
+ return [...names.values()].sort((a,b)=>a.label.localeCompare(b.label,'zh-Hant'));
+}
+export function tableLabel(n){return '表'+(['一','二','三','四','五','六','七','八','九','十'][n-1]??n);}
+export function groupedRecords(result,splitTeachers=false,teacherTables=null){
  const groups=[];
  for(const records of result.groups.values()){
-  if(!splitTeachers){groups.push(records);continue;}
+  if(!splitTeachers&&!teacherTables){groups.push(records);continue;}
   const teachers=new Map();
-  for(const record of records){const key=record.teacher??record.row[1];if(!teachers.has(key))teachers.set(key,[]);teachers.get(key).push(record);}
-  groups.push(...teachers.values());
+  for(const record of records){const teacher=record.teacher??record.row[1];const key=teacherTables?(teacherTables.get(teacher)??1):teacher;if(!teachers.has(key))teachers.set(key,[]);teachers.get(key).push(record);}
+  groups.push(...(teacherTables?[...teachers.entries()].sort((a,b)=>a[0]-b[0]).map(([,records])=>records):teachers.values()));
  }
  return groups;
 }
-export function matrix(result,{includeHeaders=true,includeTotals=false,splitTeachers=false}={}){
- const blocks=groupedRecords(result,splitTeachers).map(records=>{const block=records.map(({row},i)=>row.map((v,j)=>j===0&&i>0?'':v));if(includeHeaders)block.unshift([...headers]);if(includeTotals){const total=records.reduce((n,r)=>n+r.mins,0);block.push(['','','','','','合計',(total/60).toFixed(2),'']);}return block;});
+export function matrix(result,{includeHeaders=true,includeTotals=false,splitTeachers=false,teacherTables=null}={}){
+ const blocks=groupedRecords(result,splitTeachers,teacherTables).map(records=>{const block=records.map(({row},i)=>row.map((v,j)=>j===0&&i>0?'':v));if(includeHeaders)block.unshift([...headers]);if(includeTotals){const total=records.reduce((n,r)=>n+r.mins,0);block.push(['','','','','','合計',(total/60).toFixed(2),'']);}return block;});
  return Array.from({length:Math.max(0,...blocks.map(b=>b.length))},(_,i)=>blocks.flatMap((b,j)=>[...(j?['']:[]),...(b[i]||Array(8).fill(''))]));
 }
 export function tsv(rows){return rows.map(r=>r.map(v=>{const s=String(v??'');return /[\t\n\r"]/.test(s)?'"'+s.replaceAll('"','""')+'"':s;}).join('\t')).join('\n');}
