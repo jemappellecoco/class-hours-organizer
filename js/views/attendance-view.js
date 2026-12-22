@@ -1,0 +1,2 @@
+export function render(rows,includeHeaders){const host=document.querySelector('#preview');host.replaceChildren();const table=document.createElement('table');rows.forEach((row,i)=>{const tr=document.createElement('tr');row.forEach(value=>{const cell=document.createElement(i===0&&includeHeaders?'th':'td');cell.textContent=value;tr.append(cell);});table.append(tr);});host.append(table);}
+export function status(message){document.querySelector('#status').textContent=message;}
